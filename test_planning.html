@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Test Planning API</title>
+</head>
+<body>
+    <h1>Testing Planning Feature</h1>
+    <div id="results"></div>
+    
+    <script>
+        const API_URL = 'http://localhost:8000/api/v1';
+        const resultsDiv = document.getElementById('results');
+        
+        async function testPlanningAPI() {
+            try {
+                // Test 1: Get current week meal plans
+                resultsDiv.innerHTML += '<h2>Test 1: Get Current Week Plans</h2>';
+                const weekResponse = await fetch(`${API_URL}/meal-plans/week`);
+                const weekData = await weekResponse.json();
+                resultsDiv.innerHTML += `<pre>${JSON.stringify(weekData, null, 2)}</pre>`;
+                
+                // Test 2: Try to add a recipe to a date
+                resultsDiv.innerHTML += '<h2>Test 2: Add Recipe to Plan</h2>';
+                const testDate = new Date().toISOString().split('T')[0];
+                
+                // First get available recipes
+                const recipesResponse = await fetch(`${API_URL}/recipes`);
+                const recipes = await recipesResponse.json();
+                
+                if (recipes.length > 0) {
+                    const testRecipe = recipes[0];
+                    resultsDiv.innerHTML += `<p>Adding recipe "${testRecipe.name}" to ${testDate}</p>`;
+                    
+                    const addResponse = await fetch(`${API_URL}/meal-plans`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            date: testDate,
+                            recipe_id: testRecipe.id
+                        })
+                    });
+                    
+                    if (addResponse.ok) {
+                        const newPlan = await addResponse.json();
+                        resultsDiv.innerHTML += `<pre>Success: ${JSON.stringify(newPlan, null, 2)}</pre>`;
+                    } else {
+                        const error = await addResponse.json();
+                        resultsDiv.innerHTML += `<pre>Error: ${JSON.stringify(error, null, 2)}</pre>`;
+                    }
+                } else {
+                    resultsDiv.innerHTML += '<p>No recipes available to test</p>';
+                }
+                
+            } catch (error) {
+                resultsDiv.innerHTML += `<h2>Error:</h2><pre>${error.toString()}</pre>`;
+                console.error('Test failed:', error);
+            }
+        }
+        
+        testPlanningAPI();
+    </script>
+</body>
+</html>

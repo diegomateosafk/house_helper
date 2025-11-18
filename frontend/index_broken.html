@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mercaplán - Tu Planificador de Comidas</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Alpine.js -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    
+    <!-- SortableJS for drag and drop -->
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+    
+    <!-- Custom styles -->
+    <style>
+        [x-cloak] { display: none !important; }
+        
+        /* Custom scrollbar for mobile */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 2px;
+        }
+        
+        /* Recipe card hover effect */
+        .recipe-card {
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .recipe-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div x-data="houseHelper()" x-init="init()" class="min-h-screen flex flex-col">
+        
+        <!-- Household Setup Modal -->
+        <div x-show="showHouseholdSetup" x-cloak
+             class="fixed inset-0 bg-gray-900 bg-opacity-50 z-50 flex items-center justify-center p-4">
+            <div class="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
+                <div class="flex items-center justify-center gap-3 mb-2">
+                    <img src="static/images/mercadona-logo.png" alt="Mercadona" class="h-12 w-auto">
+                    <h2 class="text-2xl font-bold">Bienvenido a Mercaplán</h2>
+                </div>
+                <p class="text-gray-600 mb-6">Para comenzar, crea un nuevo hogar o únete a uno existente.</p>
+                
+                <div class="space-y-4">
+                    <!-- Create New Household -->
+                    <div class="border-2 border-green-200 rounded-lg p-4">
+                        <h3 class="font-semibold mb-2">Crear nuevo hogar</h3>
+                        <p class="text-sm text-gray-600 mb-3">Crea un nuevo código para tu hogar</p>
+                        <button @click="createHousehold()"
+                                class="w-full bg-green-600 text-white py-2 px-4 rounded-lg font-medium hover:bg-green-700 transition-colors">
+                            Crear Nuevo Hogar
+                        </button>
+                    </div>
+                    
+                    <!-- Join Existing Household -->
+                    <div class="border-2 border-blue-200 rounded-lg p-4">
+                        <h3 class="font-semibold mb-2">Unirse a hogar existente</h3>
+                        <p class="text-sm text-gray-600 mb-3">Introduce el código del hogar</p>
+                        <input type="text" 
+                               x-model="joiningCode"
+                               @keyup.enter="joinHousehold()"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg mb-2 uppercase"
+                               placeholder="Ej: K7X9-M2P4"
+                               maxlength="9">
+                        <button @click="joinHousehold()"
+                                :disabled="!joiningCode"
+                                class="w-full bg-blue-600 text-white py-2 px-4 rounded-lg font-medium hover:bg-blue-700 transition-colors disabled:bg-gray-300">
+                            Unirse al Hogar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Header -->
+        <header class="bg-green-600 text-white shadow-lg sticky top-0 z-40">
+            <div class="max-w-7xl mx-auto px-4 py-3">
+                <div class="flex items-center justify-between">
+                    <h1 class="text-xl font-bold flex items-center gap-2">
+                        <img src="static/images/mercadona-logo.png" alt="Mercadona" class="h-8 w-auto">
+                        Mercaplán
+                    </h1>
+                    <div class="flex gap-2 items-center">
+                        <span x-show="householdCode" class="text-xs bg-green-800 px-2 py-1 rounded font-mono">
+                            <span x-text="householdCode"></span>
+                        </span>
+                        <span class="text-sm bg-green-700 px-2 py-1 rounded">
+                            <span x-text="recipes.length"></span> recetas
+                        </span>
+                        <template x-if="currentList">
+                            <span class="text-sm bg-green-700 px-2 py-1 rounded">
+                                <span x-text="currentList.checked_items"></span>/<span x-text="currentList.total_items"></span> items
+                            </span>
+                        </template>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Navigation Tabs -->
+        <nav class="bg-white shadow-sm sticky top-12 z-30">
+            <div class="max-w-7xl mx-auto px-4">
+                <div class="flex justify-around">
+                    <button @click="activeTab = 'recipes'" 
+                            :class="activeTab === 'recipes' ? 'border-b-2 border-green-600 text-green-600' : 'text-gray-600'"
+                            class="py-3 px-4 font-medium transition-colors text-sm">
+                        Recetas
+                    </button>
+                    <button @click="activeTab = 'planning'" 
+                            :class="activeTab === 'planning' ? 'border-b-2 border-green-600 text-green-600' : 'text-gray-600'"
+                            class="py-3 px-4 font-medium transition-colors text-sm">
+                        Planificar
+                    </button>
+                    <button @click="activeTab = 'shopping'" 
+                            :class="activeTab === 'shopping' ? 'border-b-2 border-green-600 text-green-600' : 'text-gray-600'"
+                            class="py-3 px-4 font-medium transition-colors text-sm">
+                        Compra
+                    </button>
+                    <button @click="activeTab = 'products'" 
+                            :class="activeTab === 'products' ? 'border-b-2 border-green-600 text-green-600' : 'text-gray-600'"
+                            class="py-3 px-4 font-medium transition-colors text-sm">
+                        Productos
+                    </button>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="flex-1 max-w-7xl mx-auto w-full px-4 py-4">
+            
+            <!-- Recipes Tab -->
+            <div x-show="activeTab === 'recipes'" x-cloak>
+                
+                <!-- Recipe Search and Add Button -->
+                <div class="mb-4 space-y-3">
+                    <!-- Search Bar -->
+                    <input type="text" 
+                           x-model="recipeSearchQuery"
+                           @input="searchRecipes()"
+                           class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
+                           placeholder="🔍 Buscar recetas...">
+                    
+                    <!-- Add Recipe Button -->
+                    <button @click="showRecipeForm = true; editingRecipe = null; resetRecipeForm()"
+                            class="w-full bg-green-600 text-white py-3 px-4 rounded-lg font-medium hover:bg-green-700 transition-colors">
+                        ➕ Nueva Receta
+                    </button>
+                </div>
+
+                <!-- Recipe Cards Grid -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <template x-for="recipe in filteredRecipes" :key="recipe.id">
+                        <div class="recipe-card bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden cursor-pointer"
+                             @click="viewRecipeDetails(recipe)">
+                            
+                            <!-- Recipe Image Placeholder -->
+                            <div class="h-48 bg-gradient-to-br from-green-100 to-green-200 relative">
+                                <div class="absolute inset-0 flex items-center justify-center">
+                                    <span class="text-6xl opacity-50">🍽️</span>
+                                </div>
+                                <!-- Quick actions overlay -->
+                                <div class="absolute top-2 right-2 flex gap-1" @click.stop>
+                                    <button @click.stop="editRecipe(recipe)"
+                                            class="bg-white p-2 rounded-full shadow hover:bg-blue-50">
+                                        ✏️
+                                    </button>
+                                    <button @click.stop="deleteRecipe(recipe.id)"
+                                            class="bg-white p-2 rounded-full shadow hover:bg-red-50">
+                                        🗑️
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <!-- Recipe Info -->
+                            <div class="p-4">
+                                <h3 class="font-semibold text-lg mb-2" x-text="recipe.name"></h3>
+                                
+                                <!-- Recipe Metadata -->
+                                <div class="grid grid-cols-2 gap-2 text-sm text-gray-600 mb-3">
+                                    <div class="flex items-center gap-1">
+                                        <span>👥</span>
+                                        <span x-text="recipe.servings + ' personas'"></span>
+                                    </div>
+                                    <div class="flex items-center gap-1" x-show="recipe.prep_time_minutes">
+                                        <span>⏱️</span>
+                                        <span x-text="recipe.prep_time_minutes + ' min prep'"></span>
+                                    </div>
+                                    <div class="flex items-center gap-1" x-show="recipe.cook_time_minutes">
+                                        <span>🔥</span>
+                                        <span x-text="recipe.cook_time_minutes + ' min'"></span>
+                                    </div>
+                                    <div class="flex items-center gap-1">
+                                        <span>🥘</span>
+                                        <span x-text="recipe.ingredients.length + ' ingr.'"></span>
+                                    </div>
+                                </div>
+                                
+                                <!-- Add to Shopping List Button -->
+                                <div class="space-y-2">
+                                    <button @click.stop="toggleRecipeSelection(recipe.id)"
+                                            :class="selectedRecipes.includes(recipe.id) ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'"
+                                            class="w-full py-2 px-3 rounded-lg font-medium transition-colors">
+                                        <span x-show="!selectedRecipes.includes(recipe.id)">➕ Añadir a lista</span>
+                                        <span x-show="selectedRecipes.includes(recipe.id)">✅ En la lista</span>
+                                    </button>
+                                    
+                                    <!-- Servings Adjustment -->
+                                    <div x-show="selectedRecipes.includes(recipe.id)" class="flex items-center justify-center gap-2">
+                                        <button @click.stop="adjustServings(recipe.id, -1)"
+                                                class="w-8 h-8 bg-gray-200 hover:bg-gray-300 rounded-full text-lg font-bold">
+                                            -
+                                        </button>
+                                        <span class="text-sm">
+                                            <span x-text="getRecipeServings(recipe.id)"></span> personas
+                                        </span>
+                                        <button @click.stop="adjustServings(recipe.id, 1)"
+                                                class="w-8 h-8 bg-gray-200 hover:bg-gray-300 rounded-full text-lg font-bold">
+                                            +
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+                
+                <div x-show="filteredRecipes.length === 0 && recipeSearchQuery" class="text-center py-8 text-gray-500">
+                    No se encontraron recetas con "<span x-text="recipeSearchQuery"></span>"
+                </div>
+                
+                <div x-show="recipes.length === 0 && !recipeSearchQuery" class="text-center py-8 text-gray-500">
+                    No hay recetas. ¡Añade tu primera receta!
+                </div>
+
+                <!-- Recipe Details Modal -->
+                <div x-show="showRecipeDetails" x-cloak
+                     class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4"
+                     @click.self="showRecipeDetails = false">
+                    <div class="bg-white rounded-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto custom-scrollbar">
+                        <div class="sticky top-0 bg-white border-b px-4 py-3 flex justify-between items-center">
+                            <h2 class="text-lg font-bold" x-text="viewingRecipe?.name"></h2>
+                            <button @click="showRecipeDetails = false" class="text-gray-500 hover:text-gray-700">✕</button>
+                        </div>
+                        
+                        <div class="p-4">
+                            <!-- Recipe Image -->
+                            <div class="h-64 bg-gradient-to-br from-green-100 to-green-200 rounded-lg mb-4 flex items-center justify-center">
+                                <span class="text-8xl opacity-50">🍽️</span>
+                            </div>
+                            
+                            <!-- Recipe Info -->
+                            <div class="grid grid-cols-3 gap-4 mb-4">
+                                <div class="text-center">
+                                    <div class="text-2xl mb-1">👥</div>
+                                    <div class="text-sm text-gray-600">
+                                        <span x-text="viewingRecipe?.servings"></span> personas
+                                    </div>
+                                </div>
+                                <div class="text-center" x-show="viewingRecipe?.prep_time_minutes">
+                                    <div class="text-2xl mb-1">⏱️</div>
+                                    <div class="text-sm text-gray-600">
+                                        <span x-text="viewingRecipe?.prep_time_minutes"></span> min prep
+                                    </div>
+                                </div>
+                                <div class="text-center" x-show="viewingRecipe?.cook_time_minutes">
+                                    <div class="text-2xl mb-1">🔥</div>
+                                    <div class="text-sm text-gray-600">
+                                        <span x-text="viewingRecipe?.cook_time_minutes"></span> min cocción
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Instructions -->
+                            <div x-show="viewingRecipe?.instructions" class="mb-4">
+                                <h3 class="font-semibold mb-2">Instrucciones</h3>
+                                <p class="text-gray-700 whitespace-pre-wrap" x-text="viewingRecipe?.instructions"></p>
+                            </div>
+                            
+                            <!-- Ingredients -->
+                            <div class="mb-4">
+                                <h3 class="font-semibold mb-2">Ingredientes</h3>
+                                <div class="space-y-2">
+                                    <template x-for="ingredient in viewingRecipe?.ingredients || []" :key="ingredient.id">
+                                        <div class="flex items-center gap-3 p-2 bg-gray-50 rounded-lg">
+                                            <img :src="ingredient.product.image_url" :alt="ingredient.product.name" 
+                                                 class="w-12 h-12 object-cover rounded"
+                                                 onerror="this.src='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0OCIgaGVpZ2h0PSI0OCIgdmlld0JveD0iMCAwIDQ4IDQ4Ij48cmVjdCB3aWR0aD0iNDgiIGhlaWdodD0iNDgiIGZpbGw9IiNlMGUwZTAiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IiM5OTkiPj88L3RleHQ+PC9zdmc+'">
+                                            <div class="flex-1">
+                                                <div class="font-medium" x-text="ingredient.product.name"></div>
+                                                <div class="text-sm text-gray-500">
+                                                    <span x-text="ingredient.quantity"></span>g
+                                                    <span x-show="ingredient.product.price" class="ml-2">
+                                                        • <span x-text="ingredient.product.price"></span>€
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                            
+                            <!-- Actions -->
+                            <div class="flex gap-2">
+                                <button @click="editRecipe(viewingRecipe); showRecipeDetails = false"
+                                        class="flex-1 py-2 px-4 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50">
+                                    ✏️ Editar
+                                </button>
+                                <button @click="toggleRecipeSelection(viewingRecipe.id); showRecipeDetails = false"
+                                        :class="selectedRecipes.includes(viewingRecipe?.id) ? 'bg-indigo-600 text-white' : 'bg-indigo-600 text-white hover:bg-indigo-700'"
+                                        class="flex-1 py-2 px-4 rounded-lg font-medium">
+                                    <span x-show="!selectedRecipes.includes(viewingRecipe?.id)">➕ Añadir a lista</span>
+                                    <span x-show="selectedRecipes.includes(viewingRecipe?.id)">✅ En la lista</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recipe Form Modal -->
+                <div x-show="showRecipeForm" x-cloak
+                     class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4"
+                     @click.self="showRecipeForm = false">
+                    <div class="bg-white rounded-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto custom-scrollbar">
+                        <div class="sticky top-0 bg-white border-b px-4 py-3 flex justify-between items-center">
+                            <h2 class="text-lg font-bold" x-text="editingRecipe ? 'Editar Receta' : 'Nueva Receta'"></h2>
+                            <button @click="showRecipeForm = false" class="text-gray-500 hover:text-gray-700">✕</button>
+                        </div>
+                        
+                        <form @submit.prevent="saveRecipe()" class="p-4">
+                            <!-- Recipe Name -->
+                            <div class="mb-4">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Nombre de la receta</label>
+                                <input type="text" x-model="recipeForm.name" required
+                                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
+                                       placeholder="Ej: Pollo al Limón">
+                            </div>
+
+                            <!-- Recipe Details -->
+                            <div class="grid grid-cols-3 gap-2 mb-4">
+                                <div>
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">Porciones</label>
+                                    <input type="number" x-model="recipeForm.servings" min="1" max="50"
+                                           class="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-green-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">Prep (min)</label>
+                                    <input type="number" x-model="recipeForm.prep_time_minutes" min="0"
+                                           class="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-green-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">Cocción (min)</label>
+                                    <input type="number" x-model="recipeForm.cook_time_minutes" min="0"
+                                           class="w-full px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-green-500">
+                                </div>
+                            </div>
+
+                            <!-- Instructions -->
+                            <div class="mb-4">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Instrucciones</label>
+                                <textarea x-model="recipeForm.instructions" rows="3"
+                                          class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
+                                          placeholder="Pasos para preparar la receta..."></textarea>
+                            </div>
+
+                            <!-- Ingredients -->
+                            <div class="mb-4">
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Ingredientes</label>
+                                
+                                <!-- Add Ingredient -->
+                                <div class="flex gap-2 mb-3">
+                                    <div class="flex-1 relative">
+                                        <input type="text" 
+                                               x-model="ingredientSearch"
+                                               @input.debounce.300ms="searchProducts(ingredientSearch)"
+                                               @focus="showIngredientSearch = true"
+                                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
+                                               placeholder="Buscar producto...">
+                                        
+                                        <!-- Search Results Dropdown -->
+                                        <div x-show="showIngredientSearch && searchResults.length > 0" x-cloak
+                                             @click.away="showIngredientSearch = false"
+                                             class="absolute top-full left-0 right-0 bg-white border border-gray-200 rounded-lg shadow-lg mt-1 max-h-60 overflow-y-auto z-10">
+                                            <template x-for="product in searchResults" :key="product.id">
+                                                <button type="button"
+                                                        @click="selectIngredient(product)"
+                                                        class="w-full text-left px-3 py-2 hover:bg-gray-100 border-b border-gray-100 last:border-b-0">
+                                                    <div class="flex items-center gap-2">
+                                                        <img :src="product.image_url" :alt="product.name" 
+                                                             class="w-10 h-10 object-cover rounded"
+                                                             onerror="this.src='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgdmlld0JveD0iMCAwIDQwIDQwIj48cmVjdCB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIGZpbGw9IiNlMGUwZTAiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMTQiIGZpbGw9IiM5OTkiPj88L3RleHQ+PC9zdmc+'">
+                                                        <div class="flex-1">
+                                                            <div class="text-sm font-medium" x-text="product.name"></div>
+                                                            <div class="text-xs text-gray-500" x-text="product.price ? product.price + '€' : ''"></div>
+                                                        </div>
+                                                    </div>
+                                                </button>
+                                            </template>
+                                        </div>
+                                    </div>
+                                    
+                                    <input type="number" 
+                                           x-model="ingredientQuantity"
+                                           min="1"
+                                           class="w-24 px-2 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
+                                           placeholder="Cant (g)">
+                                    
+                                    <button type="button"
+                                            @click="addIngredient()"
+                                            :disabled="!selectedIngredient"
+                                            class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:bg-gray-300 disabled:cursor-not-allowed">
+                                        ➕
+                                    </button>
+                                </div>
+
+                                <!-- Ingredients List -->
+                                <div class="space-y-2">
+                                    <template x-for="(ingredient, index) in recipeForm.ingredients" :key="ingredient.product_id">
+                                        <div class="flex items-center gap-2 p-2 bg-gray-50 rounded-lg">
+                                            <img :src="ingredient.product.image_url" :alt="ingredient.product.name" 
+                                                 class="w-10 h-10 object-cover rounded"
+                                                 onerror="this.src='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgdmlld0JveD0iMCAwIDQwIDQwIj48cmVjdCB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIGZpbGw9IiNlMGUwZTAiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMTQiIGZpbGw9IiM5OTkiPj88L3RleHQ+PC9zdmc+'">
+                                            <div class="flex-1">
+                                                <div class="text-sm font-medium" x-text="ingredient.product.name"></div>
+                                                <div class="text-xs text-gray-500">
+                                                    <span x-text="ingredient.quantity"></span>g
+                                                </div>
+                                            </div>
+                                            <button type="button"
+                                                    @click="recipeForm.ingredients.splice(index, 1)"
+                                                    class="text-red-500 hover:text-red-700">
+                                                ✕
+                                            </button>
+                                        </div>
+                                    </template>
+                                </div>
+                                
+                                <div x-show="recipeForm.ingredients.length === 0" class="text-sm text-gray-500 text-center py-4">
+                                    No hay ingredientes añadidos
+                                </div>
+                            </div>
+
+                            <!-- Form Actions -->
+                            <div class="flex gap-2">
+                                <button type="button" 
+                                        @click="showRecipeForm = false"
+                                        class="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50">
+                                    Cancelar
+                                </button>
+                                <button type="submit"
+                                        :disabled="!recipeForm.name || recipeForm.ingredients.length === 0"
+                                        class="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:bg-gray-300 disabled:cursor-not-allowed">
+                                    <span x-text="editingRecipe ? 'Actualizar' : 'Guardar'"></span>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Generate Shopping List Buttons -->
+                <div x-show="selectedRecipes.length > 0" x-cloak
+                     class="fixed bottom-4 left-4 right-4 max-w-7xl mx-auto">
+                    <div class="bg-white rounded-lg shadow-xl border border-gray-200 p-3">
+                        <div class="text-sm text-gray-600 mb-2 text-center">
+                            <span x-text="selectedRecipes.length"></span> recetas seleccionadas
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button @click="generateShoppingList(false)"
+                                    class="bg-slate-600 text-white py-2.5 px-3 rounded-lg font-medium hover:bg-slate-700 transition-colors text-sm">
+                                📝 Nueva Lista
+                            </button>
+                            <button @click="generateShoppingList(true)"
+                                    :disabled="!currentList || currentList.items.length === 0"
+                                    class="bg-indigo-600 text-white py-2.5 px-3 rounded-lg font-medium hover:bg-indigo-700 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed text-sm">
+                                ➕ Añadir a Lista
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Shopping List Tab -->
+            <div x-show="activeTab === 'shopping'" x-cloak>
+                <div x-show="!currentList" class="text-center py-8 text-gray-500">
+                    <p class="mb-4">No hay lista de compra activa</p>
+                    <button @click="activeTab = 'recipes'" 
+                            class="text-green-600 hover:underline">
+                        Ir a Recetas para generar una lista
+                    </button>
+                </div>
+
+                <div x-show="currentList">
+                    <!-- List Header -->
+                    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4 mb-4">
+                        <div class="flex justify-between items-center mb-3">
+                            <div>
+                                <h2 class="font-semibold">Lista de Compra</h2>
+                                <p class="text-sm text-gray-500">
+                                    <span x-text="currentList?.checked_items || 0"></span> de 
+                                    <span x-text="currentList?.total_items || 0"></span> completados
+                                </p>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-2xl font-bold text-green-600">
+                                    <span x-text="Math.round((currentList?.checked_items || 0) / (currentList?.total_items || 1) * 100)"></span>%
+                                </div>
+                                <div class="text-lg font-semibold text-gray-700">
+                                    Total: <span x-text="calculateTotalPrice()"></span>€
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Progress Bar -->
+                        <div class="mt-3 bg-gray-200 rounded-full h-2">
+                            <div class="bg-green-600 h-2 rounded-full transition-all duration-300"
+                                 :style="`width: ${(currentList?.checked_items || 0) / (currentList?.total_items || 1) * 100}%`"></div>
+                        </div>
+                        
+                        <!-- Clear List Button -->
+                        <div class="mt-3">
+                            <button @click="clearShoppingList()" 
+                                    :disabled="!currentList || currentList.items.length === 0"
+                                    class="w-full bg-gray-600 text-white py-2 px-4 rounded-lg font-medium hover:bg-gray-700 transition-colors disabled:bg-gray-300">
+                                🗑️ Limpiar Lista Completa
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Add Manual Item -->
+                    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4 mb-4">
+                        <h3 class="font-medium mb-2">Añadir producto</h3>
+                        <div class="flex gap-2">
+                            <div class="flex-1 relative">
+                                <input type="text" 
+                                       x-model="manualItemSearch"
+                                       @input.debounce.300ms="searchProductsForManual(manualItemSearch)"
+                                       @focus="showManualSearch = true"
+                                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
+                                       placeholder="Buscar producto...">
+                                
+                                <!-- Search Results -->
+                                <div x-show="showManualSearch && manualSearchResults.length > 0" x-cloak
+                                     @click.away="showManualSearch = false"
+                                     class="absolute top-full left-0 right-0 bg-white border border-gray-200 rounded-lg shadow-lg mt-1 max-h-60 overflow-y-auto z-10">
+                                    <template x-for="product in manualSearchResults" :key="product.id">
+                                        <button type="button"
+                                                @click="selectManualProduct(product)"
+                                                class="w-full text-left px-3 py-2 hover:bg-gray-100 border-b border-gray-100 last:border-b-0">
+                                            <div class="flex items-center gap-2">
+                                                <img :src="product.image_url" :alt="product.name" 
+                                                     class="w-10 h-10 object-cover rounded"
+                                                     onerror="this.src='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MCIgaGVpZ2h0PSI0MCIgdmlld0JveD0iMCAwIDQwIDQwIj48cmVjdCB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIGZpbGw9IiNlMGUwZTAiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMTQiIGZpbGw9IiM5OTkiPj48L3RleHQ+PC9zdmc+'">
+                                                <div class="flex-1">
+                                                    <div class="text-sm font-medium" x-text="product.name"></div>
+                                                    <div class="text-xs text-gray-500" x-text="product.price ? product.price + '€' : ''"></div>
+                                                </div>
+                                            </div>
+                                        </button>
+                                    </template>
+                                </div>
+                            </div>
+                            
+                            <input type="number" 
+                                   x-model="manualItemQuantity"
+                                   min="1"
+                                   class="w-24 px-2 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
+                                   placeholder="Cant (g)">
+                            
+                            <button @click="addManualItem()"
+                                    :disabled="!selectedManualProduct"
+                                    class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:bg-gray-300 disabled:cursor-not-allowed">
+                                ➕
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Shopping Items -->
+                    <div class="space-y-2">
+                        <template x-for="item in currentList?.items || []" :key="item.id">
+                            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-3"
+                                 :class="item.checked ? 'opacity-60' : ''">
+                                <div class="flex items-center gap-3">
+                                    <input type="checkbox" 
+                                           :checked="item.checked"
+                                           @change="toggleItemCheck(item.id)"
+                                           class="w-5 h-5 text-green-600 rounded focus:ring-green-500 cursor-pointer">
+                                    
+                                    <img :src="item.product?.image_url" :alt="item.product?.name || item.custom_name" 
+                                         class="w-12 h-12 object-cover rounded"
+                                         onerror="this.src='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0OCIgaGVpZ2h0PSI0OCIgdmlld0JveD0iMCAwIDQ4IDQ4Ij48cmVjdCB3aWR0aD0iNDgiIGhlaWdodD0iNDgiIGZpbGw9IiNlMGUwZTAiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1fYW1pbHk9InNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMTYiIGZpbGw9IiM5OTkiPj88L3RleHQ+PC9zdmc+'">
+                                    
+                                    <div class="flex-1">
+                                        <div class="font-medium" 
+                                             :class="item.checked ? 'line-through' : ''"
+                                             x-text="item.product?.name || item.custom_name"></div>
+                                        <div class="text-sm text-gray-500">
+                                            <span x-text="item.quantity"></span>g
+                                            <span x-show="item.product?.unit" class="ml-1">
+                                                (<span x-text="calculateUnitsNeeded(item.quantity, item.product.unit)"></span> uds)
+                                            </span>
+                                            <span x-show="item.product?.price" class="ml-2">
+                                                • <span x-text="calculateItemPrice(item)"></span>€
+                                            </span>
+                                            <span x-show="item.added_manually" class="ml-2 text-blue-600">
+                                                • Manual
+                                            </span>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- Delete Button -->
+                                    <button @click="deleteShoppingItem(item.id)"
+                                            class="p-2 text-red-500 hover:bg-red-50 rounded-lg">
+                                        🗑️
+                                    </button>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Meal Planning Tab -->
+            <div x-show="activeTab === 'planning'" x-cloak>
+                <!-- Week Navigation -->
+                <div class="mb-4 bg-white rounded-lg shadow p-4">
+                    <div class="flex items-center justify-between">
+                        <button @click="previousWeek()" 
+                                class="p-2 hover:bg-gray-100 rounded-lg transition-colors">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                            </svg>
+                        </button>
+                        
+                        <div class="text-center">
+                            <h2 class="font-semibold text-lg" x-text="getWeekRangeText()"></h2>
+                            <button @click="goToCurrentWeek()" 
+                                    class="text-sm text-green-600 hover:text-green-700">
+                                Semana actual
+                            </button>
+                        </div>
+                        
+                        <button @click="nextWeek()" 
+                                class="p-2 hover:bg-gray-100 rounded-lg transition-colors">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Calendar Grid -->
+                <div class="grid grid-cols-1 md:grid-cols-7 gap-2 mb-4">
+                    <template x-for="day in weekDates" :key="day.date">
+                        <div class="bg-white rounded-lg shadow p-3">
+                            <!-- Day Header -->
+                            <div class="mb-3 pb-2 border-b">
+                                <div class="font-medium" x-text="day.dayName"></div>
+                                <div class="text-sm" :class="day.isToday ? 'text-green-600 font-semibold' : 'text-gray-500'" x-text="day.dayNumber"></div>
+                            </div>
+                            
+                            <!-- Meal Slots -->
+                            <div class="space-y-2 min-h-[200px]" 
+                                 :data-date="day.date">
+                                
+                                <!-- Existing meals for this day -->
+                                <template x-for="meal in getMealsForDay(day.date)" :key="meal.id">
+                                    <div class="meal-card bg-green-50 border border-green-200 rounded-lg p-3 cursor-move relative group"
+                                         :data-meal-id="meal.id"
+                                         draggable="true">
+                                        <div class="flex justify-between items-start mb-1">
+                                            <h4 class="font-medium text-sm" x-text="meal.recipe.name"></h4>
+                                            <button @click.stop="removeMealPlan(meal.id)" 
+                                                    class="text-red-500 hover:text-red-700 hover:bg-red-50 rounded p-1 -m-1"
+                                                    title="Eliminar del plan">
+                                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                        <div class="text-xs text-gray-600">
+                                            <span x-text="meal.recipe.servings"></span> personas
+                                        </div>
+                                    </div>
+                                </template>
+                                
+                                <!-- Add recipe button (if less than 3 meals) -->
+                                <template x-if="getMealsForDay(day.date).length < 3">
+                                    <button @click="showAddMealModal(day.date)" 
+                                            class="w-full py-2 border-2 border-dashed border-gray-300 rounded-lg text-gray-500 hover:border-green-500 hover:text-green-500 transition-colors">
+                                        + Añadir receta
+                                    </button>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+                
+                <!-- Action Buttons -->
+                <div class="bg-white rounded-lg shadow p-4 space-y-2">
+                    <button @click="generateShoppingListFromPlan(false)" 
+                            :disabled="!hasAnyMeals()"
+                            class="w-full bg-indigo-600 text-white py-3 px-4 rounded-lg font-medium hover:bg-indigo-700 transition-colors disabled:bg-gray-300">
+                        🛒 Nueva Lista de Compra
+                    </button>
+                    
+                    <button @click="generateShoppingListFromPlan(true)" 
+                            :disabled="!hasAnyMeals()"
+                            class="w-full bg-slate-600 text-white py-3 px-4 rounded-lg font-medium hover:bg-slate-700 transition-colors disabled:bg-gray-300">
+                        ➕ Añadir a Lista Existente
+                    </button>
+                    
+                    <button @click="clearAllMealPlans()" 
+                            :disabled="!hasAnyMeals()"
+                            class="w-full bg-gray-600 text-white py-3 px-4 rounded-lg font-medium hover:bg-gray-700 transition-colors disabled:bg-gray-300">
+                        🗑️ Limpiar Plan Semanal
+                    </button>
+                </div>
+            </div>
+
+            <!-- Products Search Tab -->
+            <div x-show="activeTab === 'products'" x-cloak>
+                <div class="mb-4">
+                    <input type="text" 
+                           x-model="productSearchQuery"
+                           @input.debounce.300ms="searchAllProducts()"
+                           class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
+                           placeholder="Buscar productos en Mercadona...">
+                </div>
+
+                <div x-show="productSearchResults.length > 0" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <template x-for="product in productSearchResults" :key="product.id">
+                        <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-3">
+                            <div class="flex gap-3">
+                                <img :src="product.image_url" :alt="product.name" 
+                                     class="w-20 h-20 object-cover rounded"
+                                     onerror="this.src='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MCIgaGVpZ2h0PSI4MCIgdmlld0JveD0iMCAwIDgwIDgwIj48cmVjdCB3aWR0aD0iODAiIGhlaWdodD0iODAiIGZpbGw9IiNlMGUwZTAiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMjAiIGZpbGw9IiM5OTkiPj88L3RleHQ+PC9zdmc+'">
+                                <div class="flex-1">
+                                    <h3 class="font-medium text-sm line-clamp-2" x-text="product.name"></h3>
+                                    <div class="mt-1">
+                                        <span class="text-lg font-bold text-green-600" x-text="product.price ? product.price + '€' : 'N/A'"></span>
+                                    </div>
+                                    <div class="text-xs text-gray-500 mt-1">
+                                        <span x-show="product.relevance" class="bg-gray-100 px-1 py-0.5 rounded">
+                                            Relevancia: <span x-text="product.relevance"></span>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+
+                <div x-show="productSearchQuery && productSearchResults.length === 0" 
+                     class="text-center py-8 text-gray-500">
+                    No se encontraron productos
+                </div>
+
+                <div x-show="!productSearchQuery" 
+                     class="text-center py-8 text-gray-500">
+                    Escribe para buscar productos
+                </div>
+            </div>
+        </main>
+
+        <!-- Add Recipe to Calendar Modal -->
+        <div x-show="showMealPlanModal" 
+             @click.away="showMealPlanModal = false"
+             x-cloak
+             class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div @click.stop class="bg-white rounded-lg shadow-xl max-w-md w-full max-h-[80vh] overflow-y-auto">
+                <div class="p-4 border-b">
+                    <h3 class="text-lg font-semibold">Añadir Receta</h3>
+                    <p class="text-sm text-gray-600" x-text="'Para el ' + formatDateForModal(selectedPlanDate)"></p>
+                </div>
+                
+                <div class="p-4">
+                    <!-- Recipe Search -->
+                    <input type="text" 
+                           x-model="planRecipeSearch"
+                           @input="searchRecipesForPlan()"
+                           class="w-full px-3 py-2 border rounded-lg mb-3"
+                           placeholder="Buscar receta...">
+                    
+                    <!-- Recipe List -->
+                    <div class="space-y-2 max-h-96 overflow-y-auto">
+                        <template x-for="recipe in planRecipeResults" :key="recipe.id">
+                            <button @click="addRecipeToPlan(recipe)" 
+                                    class="w-full text-left p-3 border rounded-lg hover:bg-green-50 hover:border-green-300 transition-colors">
+                                <div class="font-medium" x-text="recipe.name"></div>
+                                <div class="text-sm text-gray-600">
+                                    <span x-text="recipe.servings"></span> personas
+                                </div>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+                
+                <div class="p-4 border-t">
+                    <button @click="showMealPlanModal = false" 
+                            class="w-full bg-gray-200 text-gray-700 py-2 rounded-lg">
+                        Cancelar
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Loading Indicator -->
+        <div x-show="loading" x-cloak
+             class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
+            <div class="bg-white rounded-lg p-6">
+                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-green-600 mx-auto"></div>
+                <p class="mt-4 text-gray-600">Cargando...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- App JavaScript -->
+    <script src="js/constants.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/shopping.js"></script>
+    <script src="js/mealplan.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>

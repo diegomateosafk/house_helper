@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Debug Dates</title>
+</head>
+<body>
+    <h1>Date Debug</h1>
+    <div id="output"></div>
+    
+    <script>
+        const output = document.getElementById('output');
+        
+        // Test current week calculation
+        const today = new Date();
+        const dayOfWeek = today.getDay();
+        const diff = (dayOfWeek === 0 ? -6 : 1) - dayOfWeek;
+        const monday = new Date(today);
+        monday.setDate(today.getDate() + diff);
+        monday.setHours(0, 0, 0, 0);
+        
+        output.innerHTML = `
+            <p>Today: ${today}</p>
+            <p>Today ISO: ${today.toISOString()}</p>
+            <p>Day of week: ${dayOfWeek} (0=Sunday, 1=Monday)</p>
+            <p>Diff to Monday: ${diff}</p>
+            <p>Calculated Monday: ${monday}</p>
+            <p>Monday ISO: ${monday.toISOString()}</p>
+            <p>Monday date string: ${monday.toISOString().split('T')[0]}</p>
+            <br>
+            <h2>Week days:</h2>
+        `;
+        
+        for (let i = 0; i < 7; i++) {
+            const date = new Date(monday);
+            date.setDate(date.getDate() + i);
+            const dateStr = date.toISOString().split('T')[0];
+            output.innerHTML += `<p>Day ${i}: ${dateStr}</p>`;
+        }
+        
+        // Check what week_start the API expects
+        output.innerHTML += `<br><h2>API call would be:</h2>`;
+        const weekStart = monday.toISOString().split('T')[0];
+        output.innerHTML += `<p>/api/v1/meal-plans/week?week_start=${weekStart}</p>`;
+        
+        // The error says week_start=2025-08-31, let's see why
+        output.innerHTML += `<br><h2>If week_start is 2025-08-31:</h2>`;
+        const aug31 = new Date('2025-08-31');
+        output.innerHTML += `<p>That's a: ${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][aug31.getDay()]}</p>`;
+    </script>
+</body>
+</html>

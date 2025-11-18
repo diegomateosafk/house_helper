@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Household Join</title>
+</head>
+<body>
+    <h1>Test Household Join</h1>
+    <button onclick="testJoin()">Test Join with code: GTFH-V77Q</button>
+    <div id="result"></div>
+
+    <script>
+        async function testJoin() {
+            const resultDiv = document.getElementById('result');
+            
+            try {
+                const response = await fetch('http://localhost:8000/api/v1/household/join?code=GTFH-V77Q', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({})
+                });
+                
+                const data = await response.json();
+                resultDiv.innerHTML = `<pre>${JSON.stringify(data, null, 2)}</pre>`;
+                
+                if (response.ok) {
+                    resultDiv.style.color = 'green';
+                    console.log('Success:', data);
+                } else {
+                    resultDiv.style.color = 'red';
+                    console.error('Error:', data);
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `Error: ${error.message}`;
+                resultDiv.style.color = 'red';
+                console.error('Fetch error:', error);
+            }
+        }
+    </script>
+</body>
+</html>

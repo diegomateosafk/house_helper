@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Debug Household Join</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="p-8">
+    <h1 class="text-2xl font-bold mb-4">Debug Household Join</h1>
+    
+    <div class="space-y-4">
+        <div>
+            <h2 class="font-bold">Current localStorage:</h2>
+            <pre id="localStorage" class="bg-gray-100 p-2 rounded"></pre>
+        </div>
+        
+        <div>
+            <input type="text" id="codeInput" value="GTFH-V77Q" 
+                   class="px-3 py-2 border border-gray-300 rounded">
+            <button onclick="testJoin()" 
+                    class="bg-blue-600 text-white px-4 py-2 rounded">
+                Test Join
+            </button>
+            <button onclick="clearStorage()" 
+                    class="bg-red-600 text-white px-4 py-2 rounded">
+                Clear Storage
+            </button>
+        </div>
+        
+        <div>
+            <h2 class="font-bold">Result:</h2>
+            <pre id="result" class="bg-gray-100 p-2 rounded"></pre>
+        </div>
+        
+        <div>
+            <h2 class="font-bold">Console:</h2>
+            <pre id="console" class="bg-gray-100 p-2 rounded h-48 overflow-auto"></pre>
+        </div>
+    </div>
+
+    <script>
+        const logToConsole = (msg, type = 'log') => {
+            const consoleDiv = document.getElementById('console');
+            const time = new Date().toLocaleTimeString();
+            const color = type === 'error' ? 'red' : type === 'success' ? 'green' : 'black';
+            consoleDiv.innerHTML += `<span style="color: ${color}">[${time}] ${msg}</span>\n`;
+            consoleDiv.scrollTop = consoleDiv.scrollHeight;
+        };
+
+        const updateLocalStorage = () => {
+            const localStorageDiv = document.getElementById('localStorage');
+            const data = {};
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                data[key] = localStorage.getItem(key);
+            }
+            localStorageDiv.textContent = JSON.stringify(data, null, 2);
+        };
+
+        const clearStorage = () => {
+            localStorage.clear();
+            updateLocalStorage();
+            logToConsole('LocalStorage cleared', 'success');
+        };
+
+        async function testJoin() {
+            const code = document.getElementById('codeInput').value;
+            const resultDiv = document.getElementById('result');
+            
+            logToConsole(`Starting join with code: ${code}`);
+            
+            try {
+                // Test the API directly
+                logToConsole('Testing API endpoint...');
+                const response = await fetch(`http://localhost:8000/api/v1/household/join?code=${code}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({})
+                });
+                
+                const data = await response.json();
+                resultDiv.textContent = JSON.stringify(data, null, 2);
+                
+                if (response.ok) {
+                    logToConsole('API call successful!', 'success');
+                    logToConsole(`Received code: ${data.code}`, 'success');
+                    
+                    // Save to localStorage like the app would
+                    localStorage.setItem('household_code', data.code);
+                    updateLocalStorage();
+                    logToConsole('Saved to localStorage', 'success');
+                } else {
+                    logToConsole(`API error: ${JSON.stringify(data)}`, 'error');
+                }
+            } catch (error) {
+                resultDiv.textContent = `Error: ${error.message}`;
+                logToConsole(`Fetch error: ${error.message}`, 'error');
+            }
+        }
+
+        // Initialize
+        updateLocalStorage();
+        logToConsole('Debug page loaded');
+    </script>
+</body>
+</html>

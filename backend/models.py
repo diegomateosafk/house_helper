@@ -16,6 +16,20 @@ from sqlalchemy.orm import relationship
 from database import Base
 
 
+class Household(Base):
+    """Household model for multi-user support"""
+    __tablename__ = "households"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid4)
+    code = Column(String(20), unique=True, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    # Relationships
+    recipes = relationship("Recipe", back_populates="household")
+    shopping_lists = relationship("ShoppingList", back_populates="household")
+    meal_plans = relationship("MealPlan", back_populates="household")
+
+
 class Product(Base):
     """Product model (read-only, already exists in DB)"""
     __tablename__ = "products"
@@ -38,7 +52,7 @@ class Product(Base):
 class Recipe(Base):
     """Recipe model"""
     __tablename__ = "recipes"
-    
+
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid4)
     name = Column(Text, nullable=False)
     instructions = Column(Text)  # Step-by-step cooking instructions
@@ -48,12 +62,13 @@ class Recipe(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     last_made = Column(DateTime)
     local_id = Column(Text, unique=True)
-    household_id = Column(UUID(as_uuid=True), nullable=False)  # Household association
-    
+    household_id = Column(UUID(as_uuid=True), ForeignKey("households.id"), nullable=False)
+
     # Relationships
+    household = relationship("Household", back_populates="recipes")
     ingredients = relationship(
-        "RecipeIngredient", 
-        back_populates="recipe", 
+        "RecipeIngredient",
+        back_populates="recipe",
         cascade="all, delete-orphan"
     )
 
@@ -82,17 +97,18 @@ class RecipeIngredient(Base):
 class ShoppingList(Base):
     """Shopping list model"""
     __tablename__ = "shopping_lists"
-    
+
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid4)
     created_at = Column(DateTime, default=datetime.utcnow)
     completed_at = Column(DateTime)
     local_id = Column(Text, unique=True)
-    household_id = Column(UUID(as_uuid=True), nullable=False)  # Household association
-    
+    household_id = Column(UUID(as_uuid=True), ForeignKey("households.id"), nullable=False)
+
     # Relationships
+    household = relationship("Household", back_populates="shopping_lists")
     items = relationship(
-        "ShoppingListItem", 
-        back_populates="shopping_list", 
+        "ShoppingListItem",
+        back_populates="shopping_list",
         cascade="all, delete-orphan"
     )
 
@@ -123,18 +139,19 @@ class ShoppingListItem(Base):
 class MealPlan(Base):
     """Meal plan model"""
     __tablename__ = "meal_plans"
-    
+
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid4)
     date = Column(Date, nullable=False)
     recipe_id = Column(UUID(as_uuid=True), ForeignKey("recipes.id"), nullable=False)
     meal_order = Column(Integer, default=0)  # For ordering meals within a day
     created_at = Column(DateTime, default=datetime.utcnow)
-    household_id = Column(UUID(as_uuid=True), nullable=False)  # Household association
-    
+    household_id = Column(UUID(as_uuid=True), ForeignKey("households.id"), nullable=False)
+
     # Unique constraint to prevent duplicate recipe on same day
     __table_args__ = (
         UniqueConstraint('date', 'recipe_id'),
     )
-    
+
     # Relationships
+    household = relationship("Household", back_populates="meal_plans")
     recipe = relationship("Recipe", backref="meal_plans")

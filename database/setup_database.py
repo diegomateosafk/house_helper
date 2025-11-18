@@ -7,14 +7,27 @@ import json
 import psycopg2
 from psycopg2.extras import execute_values
 import sys
+import os
+from dotenv import load_dotenv
+from urllib.parse import urlparse
 
-# Database connection settings
+# Load environment variables
+load_dotenv()
+
+# Parse DATABASE_URL from environment
+DATABASE_URL = os.getenv(
+    "DATABASE_URL",
+    "postgresql://mercadona:mercadona123@localhost:5433/mercadona_db"
+)
+
+# Parse connection string into components
+url = urlparse(DATABASE_URL)
 DB_CONFIG = {
-    'host': 'localhost',
-    'port': 5433,
-    'database': 'house_helper',
-    'user': 'admin',
-    'password': 'localdev123'
+    'host': url.hostname or 'localhost',
+    'port': url.port or 5433,
+    'database': url.path[1:] if url.path else 'mercadona_db',
+    'user': url.username or 'mercadona',
+    'password': url.password or 'mercadona123'
 }
 
 def create_tables(conn):
@@ -249,11 +262,10 @@ def main():
         print(f"   - {count} products")
         print(f"   - {categories} categories")
         print(f"\n🎯 Connection info:")
-        print(f"   - Host: localhost")
-        print(f"   - Port: 5433")
-        print(f"   - Database: house_helper")
-        print(f"   - User: admin")
-        print(f"   - Password: localdev123")
+        print(f"   - Host: {DB_CONFIG['host']}")
+        print(f"   - Port: {DB_CONFIG['port']}")
+        print(f"   - Database: {DB_CONFIG['database']}")
+        print(f"   - User: {DB_CONFIG['user']}")
         
         conn.close()
         

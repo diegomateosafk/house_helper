@@ -19,17 +19,26 @@ uv sync
 pip install -r backend/requirements.txt
 ```
 
-### Step 2: Start PostgreSQL Database
+### Step 2: Configure Environment Variables
+```bash
+# Copy the example environment file
+cp .env.example .env
+
+# The default values work for local development:
+# DATABASE_URL=postgresql://mercadona:mercadona123@localhost:5433/mercadona_db
+```
+
+### Step 3: Start PostgreSQL Database
 ```bash
 # Check if container exists
 docker ps -a | grep mercadona-db
 
-# If it doesn't exist, create it:
+# If it doesn't exist, create it (use credentials from .env):
 docker run -d \
   --name mercadona-db \
-  -e POSTGRES_USER=admin \
-  -e POSTGRES_PASSWORD=localdev123 \
-  -e POSTGRES_DB=house_helper \
+  -e POSTGRES_USER=mercadona \
+  -e POSTGRES_PASSWORD=mercadona123 \
+  -e POSTGRES_DB=mercadona_db \
   -p 5433:5432 \
   postgres:15
 
@@ -37,22 +46,25 @@ docker run -d \
 docker start mercadona-db
 ```
 
-### Step 3: Scrape Mercadona Products
+### Step 4: Scrape Mercadona Products
 ```bash
 # This will scrape ~4,500 products (takes 5-10 minutes)
 uv run python scraping/mercadona_scraper.py
 ```
 
-### Step 4: Setup Database & Import Products
+### Step 5: Setup Database & Import Products
 ```bash
 # Create tables and import products
 uv run python database/setup_database.py
+
+# Add multi-household support
+uv run python database/add_household_support.py
 
 # Test that search works
 uv run python database/test_db_search.py
 ```
 
-### Step 5: Start the Backend API
+### Step 6: Start the Backend API
 ```bash
 cd backend
 uv run uvicorn main:app --reload
@@ -61,7 +73,7 @@ uv run uvicorn main:app --reload
 # API docs at http://localhost:8000/docs
 ```
 
-### Step 6: Start the Frontend
+### Step 7: Start the Frontend
 ```bash
 # In a new terminal
 cd frontend

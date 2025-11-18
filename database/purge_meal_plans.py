@@ -5,14 +5,27 @@ Purge all meal plans from the database
 
 import psycopg2
 from psycopg2 import sql
+import os
+from dotenv import load_dotenv
+from urllib.parse import urlparse
 
-# Database connection parameters
+# Load environment variables
+load_dotenv()
+
+# Parse DATABASE_URL from environment
+DATABASE_URL = os.getenv(
+    "DATABASE_URL",
+    "postgresql://mercadona:mercadona123@localhost:5433/mercadona_db"
+)
+
+# Parse connection string into components
+url = urlparse(DATABASE_URL)
 DB_CONFIG = {
-    'host': 'localhost',
-    'port': 5433,
-    'database': 'house_helper',
-    'user': 'admin',
-    'password': 'localdev123'
+    'host': url.hostname or 'localhost',
+    'port': url.port or 5433,
+    'database': url.path[1:] if url.path else 'mercadona_db',
+    'user': url.username or 'mercadona',
+    'password': url.password or 'mercadona123'
 }
 
 def purge_meal_plans():

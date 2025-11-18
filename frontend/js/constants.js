@@ -1,8 +1,23 @@
 // API Configuration
-// Dynamically set API URL based on current hostname for network access
-const API_URL = window.location.hostname === 'localhost' 
-    ? 'http://localhost:8000/api/v1'
-    : `http://${window.location.hostname}:8000/api/v1`;
+// Allow override via window.ENV or detect automatically
+// Priority: window.ENV.API_URL > auto-detect based on hostname
+const API_URL = (() => {
+    // Check if API_URL is set via window.ENV (can be configured per environment)
+    if (window.ENV && window.ENV.API_URL) {
+        return window.ENV.API_URL;
+    }
+
+    // Auto-detect based on current hostname for local development and network access
+    const hostname = window.location.hostname;
+    const port = '8000';
+
+    if (hostname === 'localhost' || hostname === '127.0.0.1') {
+        return `http://localhost:${port}/api/v1`;
+    }
+
+    // For network access (e.g., mobile devices on same network)
+    return `http://${hostname}:${port}/api/v1`;
+})();
 
 // Storage Keys
 const STORAGE_KEYS = {

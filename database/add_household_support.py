@@ -8,9 +8,17 @@ from psycopg2.extras import RealDictCursor
 import uuid
 import random
 import string
+import os
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
 
 # Database connection
-DATABASE_URL = "postgresql://admin:localdev123@localhost:5433/house_helper"
+DATABASE_URL = os.getenv(
+    "DATABASE_URL",
+    "postgresql://mercadona:mercadona123@localhost:5433/mercadona_db"
+)
 
 def generate_household_code():
     """Generate a unique 8-character household code like K7X9-M2P4"""

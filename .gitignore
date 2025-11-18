@@ -24,6 +24,9 @@ products_backup/
 .env
 .env.local
 
+# Frontend config
+frontend/config.js
+
 # IDE
 .vscode/
 .idea/
